@@ -480,13 +480,32 @@
         const u = unitOf(t);
         if (u) dirty.add(u);
         // The "Ad"/"Sponsored" label pool lives at the end of <body>, outside any
-        // unit, and often resolves after the post mounts. Such a change maps to no
-        // unit, so nudge a full rescan to re-check already-mounted posts.
-        else if (r.addedNodes.length) for (const n of r.addedNodes) { if (n.nodeType === 1) { fullScanSoon(); break; } }
+        // unit, and resolves after the post mounts — sometimes as a text change
+        // (characterData), sometimes only when the post scrolls into view. Any
+        // such change maps to no unit, so nudge a full rescan of mounted posts.
+        else fullScanSoon();
       }
     }
     schedule();
   });
+
+  // Facebook renders an ad's label lazily, often only once the post enters the
+  // viewport, so an off-screen scan finds no label. Re-scan as the user scrolls
+  // (passive, debounced, capturing so inner scrollers count too) so the ad is
+  // caught as it comes into view rather than only after a click.
+  let scrollTimer = null;
+  addEventListener(
+    'scroll',
+    () => {
+      if (scrollTimer) return;
+      scrollTimer = setTimeout(() => {
+        scrollTimer = null;
+        fullScan = true;
+        schedule();
+      }, 250);
+    },
+    { passive: true, capture: true }
+  );
 
   // ---------- settings ----------
 
@@ -508,7 +527,8 @@
   chrome.storage.sync.get(DEFAULTS, (s) => {
     settings = { ...DEFAULTS, ...s };
     resetAndRescan();
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+    // characterData too: the label pool often fills in its text after mount.
+    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {
