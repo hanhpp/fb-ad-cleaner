@@ -8,14 +8,14 @@ Store (Chrome is the current target; Edge is left for later).
 | `feed-ad-cleaner-v1.3.2.zip` | The upload. Extension files only (manifest at root). |
 | `listing.md` | Name, summary, description, category, single-purpose and permission justifications, data-use answers. |
 | `privacy-policy.md` | Privacy policy as Markdown. |
-| `privacy.html` | The same policy as a standalone page to host (e.g. GitHub Pages) and link in the listing. |
+| `privacy.html` | The policy as a standalone page. Served via githack (CDN for public GitHub files): https://rawcdn.githack.com/hanhpp/fb-ad-cleaner/main/store/privacy.html |
 | `screenshot-1/2/3.png` | 1280×800 store screenshots. |
 
 ## Steps
 1. Open the Chrome [developer dashboard](https://chrome.google.com/webstore/devconsole) and pay the one-time $5 registration fee if you have not already.
 2. Upload the `.zip`.
 3. Paste the text from `listing.md`; upload the three screenshots.
-4. Host `privacy.html` and paste its URL into the privacy field; answer data-use as "does not collect".
+4. Privacy field URL: https://rawcdn.githack.com/hanhpp/fb-ad-cleaner/main/store/privacy.html (githack serves the repo file as HTML). Answer data-use as "does not collect".
 5. Set visibility (Public, or Unlisted/Hidden for a private install link) and submit.
 
 ## Before submitting
