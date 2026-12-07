@@ -17,8 +17,9 @@
  */
 (() => {
   'use strict';
-  if (window.__fbacLoaded) return;
-  window.__fbacLoaded = true;
+  // No window.__flag guard: the page can clobber named window properties with
+  // <div id="..."> (they show up in the isolated world too) and switch the
+  // extension off. Chrome already injects a declared content script once per frame.
 
   const DEFAULTS = globalThis.FBAC_DEFAULTS;
   const RAIL_SEL = '[data-pagelet="RightRail"], [role="complementary"]';
@@ -207,6 +208,9 @@
       const ref = document.getElementById(href.slice(1));
       if (ref && isSponsoredText(ref.textContent)) return 'svg-text';
     }
+    // Each visibleText() call forces layout reads. Cap them per post so a page
+    // cannot stall the scan with thousands of label look-alikes.
+    let layoutBudget = 40;
     for (const el of unit.querySelectorAll('a, span')) {
       if (el.childElementCount > 80) continue;
       const raw = el.textContent;
@@ -215,6 +219,7 @@
       if (!mayHideLabel(rn) || inComments(el, unit)) continue;
       // Always check what is actually rendered: Facebook has also planted hidden
       // "Sponsored" text in normal posts to trip naive filters.
+      if (--layoutBudget < 0) break;
       const vt = visibleText(el);
       if (!isSponsoredText(vt)) continue;
       // "Ad" is also a word fragment ("ad"vert): for short labels require the exact
