@@ -9,7 +9,8 @@ globalThis.FBAC_DEFAULTS = {
   customLabels: '',    // extra "Sponsored" labels, one per line
   keywordMode: 'off',  // 'off' | 'block' (hide matches) | 'allow' (show only matches)
   keywords: '',        // one per line; /regex/flags lines are regular expressions
-  keywordHomeOnly: true
+  keywordHomeOnly: true,
+  uboFilters: true
 };
 
 // What Facebook prints instead of a timestamp on an ad, per UI language.

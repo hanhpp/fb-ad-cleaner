@@ -30,6 +30,7 @@
   let sponsoredSet = new Set();
   let sponsoredCounts = [];
   let shortLabels = new Set();
+  let compiledFilters = null;
   let suggestedSet = new Set();
   let reelsSet = new Set();
 
@@ -62,6 +63,7 @@
     sponsoredCounts = labels.filter((l) => [...l].length >= 4).map((l) => [l, charCounts(l)]);
     suggestedSet = new Set(globalThis.FBAC_SUGGESTED_LABELS.map(norm));
     reelsSet = new Set(globalThis.FBAC_REELS_LABELS.map(norm));
+  compiledFilters = globalThis.FBAC_compileFilters ? globalThis.FBAC_compileFilters(globalThis.FBAC_FB_FILTERS || []) : [];
   }
 
   const isSponsoredText = (t) => sponsoredSet.has(norm(t));
@@ -410,6 +412,7 @@
       return;
     }
     styleCache = new Map();
+    const wasFullScan = fullScan;
     const units = fullScan ? allUnits() : new Set(dirty);
     fullScan = false;
     dirty.clear();
@@ -430,6 +433,18 @@
       }
     }
     if (settings.hideRightRail) scanRails(decisions);
+
+    // Community filter rules (uBO/EasyList Facebook cosmetic rules). These scan
+    // the whole document, so run them on full scans only. They catch ads our own
+    // signals miss — e.g. a sponsored post with no readable label but a long
+    // __cft__ tracking token on its author link.
+    if (wasFullScan && settings.uboFilters && compiledFilters && compiledFilters.length && globalThis.FBAC_runFilters) {
+      for (const { el, label } of globalThis.FBAC_runFilters(compiledFilters)) {
+        if (el && el.isConnected && !el.dataset.fbacHidden && !el.closest('[data-fbac-hidden]') && !isTooBig(el)) {
+          decisions.push([el, 'ubo:' + label]);
+        }
+      }
+    }
 
     // Phase 2: write
     for (const [el, reason] of decisions) {
