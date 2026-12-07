@@ -1,10 +1,10 @@
-# FB Ad Cleaner
+# Feed Ad Cleaner for Facebook
 
 A Manifest V3 extension for Chrome and Edge. It hides sponsored posts and right-column ads on Facebook. It can also hide suggested posts and Reels.
 
 | Light | Dark |
 |---|---|
-| <img src="docs/popup-light.png" width="300" alt="FB Ad Cleaner popup, light theme"> | <img src="docs/popup-dark.png" width="300" alt="FB Ad Cleaner popup, dark theme"> |
+| <img src="docs/popup-light.png" width="300" alt="Feed Ad Cleaner popup, light theme"> | <img src="docs/popup-dark.png" width="300" alt="Feed Ad Cleaner popup, dark theme"> |
 
 ## Defaults
 Each toggle in the popup hides one kind of content. When a toggle is on, that content is hidden.

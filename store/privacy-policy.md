@@ -1,8 +1,8 @@
-# Privacy Policy — FB Ad Cleaner
+# Privacy Policy — Feed Ad Cleaner for Facebook
 
 _Last updated: 7 December 2026_
 
-FB Ad Cleaner is a browser extension that hides sponsored posts, ads, and
+Feed Ad Cleaner for Facebook is a browser extension that hides sponsored posts, ads, and
 optional clutter on Facebook, and lets you filter your feed by keyword.
 
 ## What data the extension collects
@@ -35,9 +35,9 @@ If this policy changes, the updated version will be posted at this page.
 
 ## Contact
 
-Questions: <add your contact email here>
+Questions: <hanhphamit@gmail.com>
 
 ---
 
-_FB Ad Cleaner is not affiliated with, endorsed by, or sponsored by Meta
+_Feed Ad Cleaner for Facebook is not affiliated with, endorsed by, or sponsored by Meta
 Platforms, Inc. or Facebook._

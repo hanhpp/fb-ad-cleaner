@@ -1,12 +1,10 @@
 # Store listing copy
 
 ## Name
-FB Ad Cleaner
+Feed Ad Cleaner for Facebook
 
-> ⚠️ Naming risk: both Chrome and Edge can reject names that use another
-> company's trademark ("Facebook"/"FB") in a way that looks official.
-> A safer name is one that reads as "for Facebook", e.g.
-> **"Feed Ad Cleaner for Facebook"**. Decide before submitting.
+> Chosen for the "<name> for Facebook" pattern: it reads as a third-party tool
+> rather than a first-party app, which is the lower-risk construction at review.
 
 ## Summary (max 132 characters)
 Hide sponsored posts and ads on Facebook. Optionally hide suggested posts and Reels, or filter the feed by your own keywords.
@@ -15,7 +13,7 @@ Hide sponsored posts and ads on Facebook. Optionally hide suggested posts and Re
 Suggested: Productivity (or Social & Communication)
 
 ## Detailed description
-FB Ad Cleaner removes the clutter from your Facebook feed.
+Feed Ad Cleaner for Facebook removes the clutter from your Facebook feed.
 
 What it hides:
 • Sponsored posts in the news feed, groups, and profiles (on by default)
