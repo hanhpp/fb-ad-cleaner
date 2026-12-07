@@ -7,14 +7,16 @@ A Manifest V3 extension for Chrome and Edge. It hides sponsored posts and right-
 | <img src="docs/popup-light.png" width="300" alt="FB Ad Cleaner popup, light theme"> | <img src="docs/popup-dark.png" width="300" alt="FB Ad Cleaner popup, dark theme"> |
 
 ## Defaults
-| Setting | Default | |
+Each toggle in the popup hides one kind of content. When a toggle is on, that content is hidden.
+
+| Toggle | Hidden by default? | |
 |---|---|---|
-| Sponsored posts | On | Recommended |
-| Right-column ads | On | Recommended |
-| Suggested posts | Off | Optional |
-| Reels in feed | Off | Optional |
-| Debug mode | Off | For troubleshooting |
+| Hide sponsored posts | Yes | Recommended |
+| Hide right-column ads | Yes | Recommended |
+| Hide suggested posts | No | Optional |
+| Hide Reels in feed | No | Optional |
 | Keyword filter | Off | Optional |
+| Debug mode | Off | Outlines matches instead of hiding them |
 
 Settings are saved with `chrome.storage.sync`, so they follow your browser profile. Once you change a toggle, your choice replaces the default.
 
