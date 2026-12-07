@@ -52,9 +52,12 @@ storage: Saves the user's own settings — which toggles are enabled, the
 keyword list, and a hidden-items counter — so they persist between sessions
 and sync across the user's signed-in browsers. No other data is stored.
 
-host permissions: None requested. The content script is declared only for
-facebook.com and web.facebook.com in the manifest; the extension has no
-access to any other site and makes no cross-origin requests.
+host permission (facebook.com): The content script is declared for
+facebook.com and web.facebook.com only, to read and restyle feed posts and
+hide ads and the optional matches. This host access is the extension's core
+function. No other host is accessed and no network requests are made. Note:
+content_scripts matches count as host permissions, so this triggers an
+in-depth review.
 
 Remote code: None. All code ships inside the package.
 
