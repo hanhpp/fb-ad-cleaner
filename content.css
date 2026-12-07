@@ -1,0 +1,25 @@
+html[data-fbac-on] [data-fbac-hidden] {
+  display: none !important;
+}
+
+/* Debug mode: show what would be hidden and why */
+html[data-fbac-on][data-fbac-debug] [data-fbac-hidden] {
+  display: block !important;
+  position: relative !important;
+  outline: 3px dashed #e11d48 !important;
+  outline-offset: -3px;
+  opacity: 0.45;
+}
+html[data-fbac-on][data-fbac-debug] [data-fbac-hidden]::before {
+  content: "FB Ad Cleaner \2192  " attr(data-fbac-hidden);
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2147483647;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #e11d48;
+  color: #fff;
+  font: 600 11px/1.5 system-ui, sans-serif;
+  pointer-events: none;
+}

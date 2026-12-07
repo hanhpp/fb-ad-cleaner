@@ -1,0 +1,409 @@
+/*
+ * FB Ad Cleaner: content script
+ *
+ * Facebook works hard to stop simple "find the word Sponsored" filters:
+ *   - the label is split into one <span> per character, with decoy letters
+ *     pushed out of view (position:absolute; top:3em) or hidden with CSS,
+ *   - letters are reordered visually with flex `order`,
+ *   - the text sits in another element referenced by aria-labelledby,
+ *     or in an SVG <text> referenced by <use href="#id">.
+ * So this script looks for several independent signals and records which one fired
+ * (turn on Debug mode in the popup to see it on the page).
+ *
+ * Flow: MutationObserver collects changed feed units into a dirty set, then a
+ * debounced flush classifies them (DOM reads), then hides them (DOM writes).
+ * Hiding is done with a data attribute plus CSS, so turning a toggle off
+ * brings the posts back at once.
+ */
+(() => {
+  'use strict';
+  if (window.__fbacLoaded) return;
+  window.__fbacLoaded = true;
+
+  const DEFAULTS = globalThis.FBAC_DEFAULTS;
+  const RAIL_SEL = '[data-pagelet="RightRail"], [role="complementary"]';
+  const MARKER_SEL = 'a[attributionsrc], a[href*="/ads/about"], a[href^="/ads/"]';
+  const UNIT_SEL = '[role="feed"] > *, [data-pagelet^="FeedUnit"], [aria-posinset]';
+
+  let settings = { ...DEFAULTS };
+  let sponsoredSet = new Set();
+  let sponsoredCounts = [];
+  let shortLabels = new Set();
+  let suggestedSet = new Set();
+  let reelsSet = new Set();
+
+  // ---------- text helpers ----------
+
+  const norm = (s) =>
+    (s || '')
+      .normalize('NFC')
+      .toLowerCase()
+      .replace(/[\s ​-‏⁠﻿·•|,.:]+/g, '');
+
+  function charCounts(s) {
+    const m = new Map();
+    for (const ch of s) m.set(ch, (m.get(ch) || 0) + 1);
+    return m;
+  }
+
+  function rebuildLabels() {
+    const custom = (settings.customLabels || '')
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const labels = [...new Set([...globalThis.FBAC_SPONSORED_LABELS, ...custom].map(norm))].filter(Boolean);
+    sponsoredSet = new Set(labels);
+    // Very short labels ("Ad") are only matched exactly: as loose letter bags
+    // they would match half the words on the page and cost a layout read each.
+    shortLabels = new Set(
+      [...globalThis.FBAC_SPONSORED_LABELS, ...custom].map((s) => s.trim()).filter((s) => [...norm(s)].length < 4)
+    );
+    sponsoredCounts = labels.filter((l) => [...l].length >= 4).map((l) => [l, charCounts(l)]);
+    suggestedSet = new Set(globalThis.FBAC_SUGGESTED_LABELS.map(norm));
+    reelsSet = new Set(globalThis.FBAC_REELS_LABELS.map(norm));
+  }
+
+  const isSponsoredText = (t) => sponsoredSet.has(norm(t));
+
+  // Cheap prefilter: decoys only ADD characters and CSS `order` only reorders,
+  // so every letter of the real label must still be in the raw textContent.
+  function mayHideLabel(rawNorm) {
+    if (!rawNorm) return false;
+    if (sponsoredSet.has(rawNorm)) return true;
+    const c = charCounts(rawNorm);
+    return sponsoredCounts.some(
+      ([l, lc]) =>
+        rawNorm.length <= l.length * 4 + 6 &&
+        [...lc].every(([ch, k]) => (c.get(ch) || 0) >= k)
+    );
+  }
+
+  // Text as a human sees it: hidden or clipped text nodes are dropped, and the
+  // rest is sorted by on-screen position, which undoes flex `order` shuffling.
+  let styleCache = new Map();
+  function styleOf(el) {
+    let cs = styleCache.get(el);
+    if (!cs) styleCache.set(el, (cs = getComputedStyle(el)));
+    return cs;
+  }
+
+  function styleVisible(el, stop) {
+    const own = styleOf(el);
+    if (parseFloat(own.fontSize) === 0) return false;
+    if (/rgba\([^)]*,\s*0\)$/.test(own.color) || own.color === 'transparent') return false;
+    for (let e = el; e; e = e.parentElement) {
+      const cs = styleOf(e);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return false;
+      if (parseFloat(cs.opacity) === 0) return false;
+      if (e === stop) break;
+    }
+    return true;
+  }
+
+  function visibleText(el) {
+    const box = el.getBoundingClientRect();
+    if (box.width < 1 || box.height < 1) return '';
+    const parts = [];
+    const range = document.createRange();
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (!n.nodeValue.trim()) continue;
+      const p = n.parentElement;
+      if (!p || !styleVisible(p, el)) continue;
+      range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      // Decoys pushed outside the label's own box are not visible text.
+      if (r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom) continue;
+      parts.push({ t: n.nodeValue, x: r.left, y: r.top });
+    }
+    parts.sort((a, b) => (Math.abs(a.y - b.y) > 4 ? a.y - b.y : a.x - b.x));
+    return parts.map((p) => p.t).join('');
+  }
+
+  // ---------- locating the post ("unit") ----------
+
+  const isTooBig = (el) =>
+    !el ||
+    el === document.body ||
+    el.matches('[role="main"], [role="feed"]') ||
+    !!el.querySelector('[role="feed"]');
+
+  // Late 2026 Facebook dropped role="feed". Posts are now unlabeled siblings in a
+  // plain <div> list, and only organic posts carry aria-posinset (ads do not).
+  // So find the list itself: the nearest ancestor of the numbered posts that
+  // has 3 or more post-bearing children.
+  let feedLists = new Set();
+  const isFeedList = (p) => !!p && (feedLists.has(p) || p.getAttribute('role') === 'feed');
+
+  function refreshFeedLists() {
+    const next = new Set(document.querySelectorAll('[role="feed"]'));
+    const hasPost = (ch) => ch.matches('[aria-posinset]') || !!ch.querySelector('[aria-posinset]');
+    for (const u of document.querySelectorAll('[aria-posinset]')) {
+      for (let e = u, k = 0; e.parentElement && k < 14; e = e.parentElement, k++) {
+        const p = e.parentElement;
+        if (next.has(p)) break;
+        let n = 0;
+        for (const ch of p.children) if (hasPost(ch) && ++n >= 3) break;
+        if (n >= 3) {
+          next.add(p);
+          break;
+        }
+      }
+    }
+    feedLists = next;
+  }
+
+  function unitOf(start) {
+    let pagelet = null;
+    let outerArticle = null;
+    for (let e = start; e && e !== document.body; e = e.parentElement) {
+      if (isFeedList(e.parentElement)) return isTooBig(e) ? null : e;
+      if (!pagelet && e.dataset?.pagelet?.startsWith('FeedUnit')) pagelet = e;
+      if (e.getAttribute?.('role') === 'article' || e.hasAttribute?.('aria-posinset')) outerArticle = e;
+    }
+    const u = pagelet || outerArticle;
+    return isTooBig(u) ? null : u;
+  }
+
+  function allUnits() {
+    refreshFeedLists();
+    const set = new Set();
+    for (const list of feedLists) for (const ch of list.children) if (ch.childElementCount) set.add(ch);
+    for (const el of document.querySelectorAll(UNIT_SEL)) {
+      const u = unitOf(el);
+      if (u) set.add(u);
+    }
+    return set;
+  }
+
+  // Comment threads are rendered as <ul>; skip them so a comment that says
+  // "Sponsored" does not hide the post.
+  const inComments = (el, unit) => {
+    const ul = el.closest('ul');
+    return !!ul && unit.contains(ul);
+  };
+
+  // ---------- classifiers ----------
+
+  function sponsoredSignal(unit) {
+    if (unit.querySelector('a[attributionsrc]')) return 'attributionsrc';
+    if (unit.querySelector('a[href*="/ads/about"], a[href^="/ads/"]')) return 'ads-link';
+
+    for (const el of unit.querySelectorAll('[aria-label]')) {
+      if (isSponsoredText(el.getAttribute('aria-label')) && !inComments(el, unit)) return 'aria-label';
+    }
+    // Labels now live in a hidden pool at the end of <body>; posts point at them by id.
+    for (const el of [unit, ...unit.querySelectorAll('[aria-labelledby]')]) {
+      if (!el.hasAttribute('aria-labelledby')) continue;
+      for (const id of el.getAttribute('aria-labelledby').split(/\s+/)) {
+        const ref = id && document.getElementById(id);
+        if (ref && isSponsoredText(ref.textContent) && !inComments(el, unit)) return 'aria-labelledby';
+      }
+    }
+    for (const use of unit.querySelectorAll('svg use')) {
+      const href = use.getAttribute('href') || use.getAttribute('xlink:href') || '';
+      if (href[0] !== '#') continue;
+      const ref = document.getElementById(href.slice(1));
+      if (ref && isSponsoredText(ref.textContent)) return 'svg-text';
+    }
+    for (const el of unit.querySelectorAll('a, span')) {
+      if (el.childElementCount > 80) continue;
+      const raw = el.textContent;
+      if (raw.length < 2 || raw.length > 160) continue;
+      const rn = norm(raw);
+      if (!mayHideLabel(rn) || inComments(el, unit)) continue;
+      // Always check what is actually rendered: Facebook has also planted hidden
+      // "Sponsored" text in normal posts to trip naive filters.
+      const vt = visibleText(el);
+      if (!isSponsoredText(vt)) continue;
+      // "Ad" is also a word fragment ("ad"vert): for short labels require the exact
+      // casing and that it is a link, as Facebook's header label is.
+      if ([...norm(vt)].length < 4 && !(shortLabels.has(vt.trim()) && el.closest('a') && unit.contains(el.closest('a')))) continue;
+      return sponsoredSet.has(rn) ? 'text' : 'obfuscated-text';
+    }
+    return null;
+  }
+
+  function hasLabel(unit, set) {
+    for (const el of unit.querySelectorAll('span, h2, h3, h4')) {
+      if (el.childElementCount > 3) continue;
+      const t = el.textContent;
+      if (t.length > 60 || inComments(el, unit)) continue;
+      if (set.has(norm(t))) return true;
+    }
+    return false;
+  }
+
+  function classify(unit) {
+    if (settings.hideSponsored) {
+      const r = sponsoredSignal(unit);
+      if (r) return 'sponsored:' + r;
+    }
+    if (settings.hideSuggested && hasLabel(unit, suggestedSet)) return 'suggested';
+    if (settings.hideReels && (hasLabel(unit, reelsSet) || unit.querySelectorAll('a[href*="/reel/"]').length >= 3)) {
+      return 'reels';
+    }
+    return null;
+  }
+
+  // Right column: climb from the "Sponsored" heading (or an ad link) to the block
+  // that holds the ads, but stop before swallowing Birthdays or Contacts.
+  function railSection(el, rail) {
+    let e = el;
+    while (e.parentElement && e.parentElement !== rail) {
+      if (e !== el && e.querySelector('a[href]') && e.parentElement.childElementCount > 1) break;
+      e = e.parentElement;
+    }
+    if (e === rail || e.querySelectorAll('a[href]').length > 8) return null;
+    return e;
+  }
+
+  function scanRails(out) {
+    for (const rail of document.querySelectorAll(RAIL_SEL)) {
+      if (rail.closest('[data-fbac-hidden]')) continue;
+      for (const el of rail.querySelectorAll('h2, h3, h4, span')) {
+        if (el.childElementCount > 3) continue;
+        const t = el.textContent;
+        if (t.length > 40 || !isSponsoredText(t)) continue;
+        const sec = railSection(el, rail);
+        if (sec) out.push([sec, 'rightrail:heading']);
+      }
+      for (const m of rail.querySelectorAll(MARKER_SEL)) {
+        const sec = railSection(m, rail);
+        if (sec) out.push([sec, 'rightrail:ad-link']);
+      }
+    }
+  }
+
+  // ---------- scan loop ----------
+
+  const dirty = new Set();
+  let fullScan = true;
+  let scheduled = false;
+  let lastCount = -1;
+  let pendingTotal = 0;
+
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(() => {
+      (window.requestIdleCallback || ((f) => f()))(flush, { timeout: 300 });
+    }, 120);
+  }
+
+  function flush() {
+    scheduled = false;
+    if (!settings.enabled) {
+      dirty.clear();
+      return;
+    }
+    styleCache = new Map();
+    const units = fullScan ? allUnits() : new Set(dirty);
+    fullScan = false;
+    dirty.clear();
+
+    // Phase 1: read
+    const decisions = [];
+    for (const u of units) {
+      if (!u.isConnected || u.closest('[data-fbac-hidden]')) continue;
+      const reason = classify(u);
+      if (reason) decisions.push([u, reason]);
+    }
+    if (settings.hideSponsored) {
+      // Catch ad links in units the observer never handed us.
+      for (const m of document.querySelectorAll(MARKER_SEL)) {
+        if (m.closest('[data-fbac-hidden]') || m.closest(RAIL_SEL)) continue;
+        const u = unitOf(m);
+        if (u) decisions.push([u, 'sponsored:marker']);
+      }
+    }
+    if (settings.hideRightRail) scanRails(decisions);
+
+    // Phase 2: write
+    for (const [el, reason] of decisions) {
+      if (el.dataset.fbacHidden) continue;
+      el.dataset.fbacHidden = reason;
+      pendingTotal++;
+      if (settings.debug) console.debug('[FB Ad Cleaner] hid', reason, el);
+    }
+    reportCount();
+  }
+
+  function reportCount() {
+    const count = document.querySelectorAll('[data-fbac-hidden]').length;
+    if (count === lastCount) return;
+    lastCount = count;
+    try {
+      chrome.runtime.sendMessage({ type: 'count', count })?.catch?.(() => {});
+    } catch {
+      /* extension reloaded; this page's script is orphaned */
+    }
+  }
+
+  setInterval(() => {
+    if (pendingTotal && chrome.runtime?.id) {
+      const add = pendingTotal;
+      pendingTotal = 0;
+      chrome.storage.local.get({ totalHidden: 0 }, (r) =>
+        chrome.storage.local.set({ totalHidden: r.totalHidden + add })
+      );
+    }
+  }, 3000);
+
+  // Safety net for lazy labels and SPA navigation.
+  setInterval(() => {
+    if (!document.hidden) {
+      fullScan = true;
+      schedule();
+    }
+  }, 4000);
+
+  const observer = new MutationObserver((records) => {
+    for (const r of records) {
+      const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+      if (!t) continue;
+      if (isFeedList(t)) {
+        for (const n of r.addedNodes) if (n.nodeType === 1) dirty.add(n);
+      } else {
+        const u = unitOf(t);
+        if (u) dirty.add(u);
+      }
+    }
+    schedule();
+  });
+
+  // ---------- settings ----------
+
+  function applyRootFlags() {
+    const h = document.documentElement;
+    h.toggleAttribute('data-fbac-on', !!settings.enabled);
+    h.toggleAttribute('data-fbac-debug', !!settings.debug);
+  }
+
+  function resetAndRescan() {
+    for (const el of document.querySelectorAll('[data-fbac-hidden]')) delete el.dataset.fbacHidden;
+    rebuildLabels();
+    applyRootFlags();
+    fullScan = true;
+    schedule();
+  }
+
+  chrome.storage.sync.get(DEFAULTS, (s) => {
+    settings = { ...DEFAULTS, ...s };
+    resetAndRescan();
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'sync') return;
+    for (const [k, { newValue }] of Object.entries(changes)) settings[k] = newValue;
+    resetAndRescan();
+  });
+
+  chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+    if (msg?.type === 'getCount') {
+      reply({ count: document.querySelectorAll('[data-fbac-hidden]').length, enabled: settings.enabled });
+    }
+  });
+})();

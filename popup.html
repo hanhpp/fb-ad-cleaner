@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; --accent: #e11d48; --muted: #888; --line: #8884; }
+  * { box-sizing: border-box; }
+  body { width: 300px; margin: 0; padding: 14px; font: 13px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  h1 img { width: 20px; height: 20px; }
+  .stats { display: flex; gap: 8px; margin-bottom: 12px; }
+  .stat { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 11px; }
+  label.row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  label.row small { display: block; color: var(--muted); font-size: 11px; }
+  input[type=checkbox] { appearance: none; width: 34px; height: 20px; border-radius: 10px; background: #8886; position: relative; cursor: pointer; flex: none; transition: background .15s; }
+  input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+  input[type=checkbox]:checked { background: var(--accent); }
+  input[type=checkbox]:checked::after { left: 16px; }
+  details { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; }
+  summary { cursor: pointer; color: var(--muted); }
+  textarea { width: 100%; height: 70px; margin-top: 6px; font: 12px ui-monospace, monospace; resize: vertical; }
+  .foot { display: flex; justify-content: space-between; margin-top: 10px; color: var(--muted); font-size: 11px; }
+  button { background: none; border: none; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
+  .off .opts { opacity: .4; pointer-events: none; }
+</style>
+</head>
+<body>
+  <h1><img src="icons/48.png" alt="">FB Ad Cleaner</h1>
+
+  <div class="stats">
+    <div class="stat"><b id="tabCount">–</b><span id="tabNote">hidden on this tab</span></div>
+    <div class="stat"><b id="total">0</b><span>hidden in total</span></div>
+  </div>
+
+  <label class="row"><span>Enabled</span><input type="checkbox" data-key="enabled"></label>
+  <div class="opts">
+    <label class="row"><span>Sponsored posts<small>Ads in the news feed, groups and profiles</small></span><input type="checkbox" data-key="hideSponsored"></label>
+    <label class="row"><span>Right-column ads<small>The "Sponsored" block on the right</small></span><input type="checkbox" data-key="hideRightRail"></label>
+    <label class="row"><span>Suggested posts<small>"Suggested for you", "People you may know"</small></span><input type="checkbox" data-key="hideSuggested"></label>
+    <label class="row"><span>Reels in feed<small>Reels carousels and Reels posts</small></span><input type="checkbox" data-key="hideReels"></label>
+    <label class="row"><span>Debug mode<small>Outline posts instead of hiding them, showing why each one matched</small></span><input type="checkbox" data-key="debug"></label>
+
+    <details>
+      <summary>Extra "Sponsored" labels</summary>
+      <textarea id="labels" placeholder="One per line, e.g. the word your Facebook language shows on ads"></textarea>
+    </details>
+  </div>
+
+  <div class="foot"><span>Changes apply instantly</span><button id="reset">Reset total</button></div>
+
+  <script src="defaults.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
