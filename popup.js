@@ -1,5 +1,8 @@
 const DEFAULTS = globalThis.FBAC_DEFAULTS;
 const $ = (s) => document.querySelector(s);
+
+// Show the running version so a stale load is obvious at a glance.
+try { $('#ver').textContent = 'v' + chrome.runtime.getManifest().version; } catch {}
 const toggles = document.querySelectorAll('input[data-key]');
 const labels = $('#labels');
 
