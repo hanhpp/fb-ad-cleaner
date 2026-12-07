@@ -66,6 +66,98 @@
 
   const isSponsoredText = (t) => sponsoredSet.has(norm(t));
 
+  // ---------- keyword filter ----------
+
+  // Case- and accent-insensitive: "khuyen mai" matches "Khuyến mãi".
+  const fold = (s) =>
+    s.normalize('NFD').replace(/\p{M}+/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ');
+
+  let kwMatchers = [];
+  function rebuildKeywords() {
+    kwMatchers = [];
+    for (const line of (settings.keywords || '').split(/\r?\n/)) {
+      const s = line.trim();
+      if (!s) continue;
+      const m = s.match(/^\/(.+)\/([a-z]*)$/);
+      if (m) {
+        try {
+          // drop g/y: stateful lastIndex would make .test() flip between calls
+          const re = new RegExp(m[1], m[2].replace(/[gy]/g, '') || 'i');
+          kwMatchers.push({ label: s, test: (raw) => re.test(raw) });
+        } catch {
+          /* invalid regex: the popup shows it in red */
+        }
+      } else {
+        const f = fold(s);
+        kwMatchers.push({ label: s, test: (_raw, folded) => folded.includes(f) });
+      }
+    }
+  }
+
+  const keywordActive = () =>
+    settings.keywordMode !== 'off' &&
+    kwMatchers.length > 0 &&
+    (!settings.keywordHomeOnly || location.pathname === '/' || location.pathname === '/home.php');
+
+  // What a reader sees in the post: text nodes inside the post's own box.
+  // Facebook's decoy text sits thousands of pixels off-screen, so it falls out;
+  // comments (<ul>) and button labels ("Like", "Share", "See more") are skipped.
+  const textCache = new WeakMap();
+  function postText(unit) {
+    const sig = unit.textContent.length;
+    const hit = textCache.get(unit);
+    if (hit && hit.sig === sig) return hit.text;
+    const box = unit.getBoundingClientRect();
+    if (box.width < 1 || box.height < 1) return '';
+    const parts = [];
+    const range = document.createRange();
+    const tw = document.createTreeWalker(unit, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) =>
+        !n.nodeValue.trim() || n.parentElement?.closest('ul, [role="button"]')
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT
+    });
+    let len = 0;
+    for (let n = tw.nextNode(); n && len < 6000; n = tw.nextNode()) {
+      range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      if (r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom) continue;
+      parts.push(n.nodeValue);
+      len += n.nodeValue.length;
+    }
+    const text = parts.join(' ');
+    textCache.set(unit, { sig, text });
+    return text;
+  }
+
+  // "Show only matches" would hide a post whose body hasn't loaded yet, and a
+  // hidden post can't be measured again. So wait until its text stops changing.
+  const settled = new WeakMap();
+  function isSettled(unit) {
+    const sig = unit.textContent.length;
+    const now = performance.now();
+    const s = settled.get(unit);
+    if (!s || s.sig !== sig) {
+      settled.set(unit, { sig, t: now });
+      fullScanSoon();
+      return false;
+    }
+    return now - s.t >= 1500;
+  }
+
+  function keywordReason(unit) {
+    if (!keywordActive()) return null;
+    if (settings.keywordMode === 'allow' && !isSettled(unit)) return null;
+    const raw = postText(unit);
+    if (raw.replace(/\s/g, '').length < 15) return null; // still a skeleton
+    const folded = fold(raw);
+    const hit = kwMatchers.find((m) => m.test(raw, folded));
+    if (settings.keywordMode === 'block' && hit) return 'keyword:' + hit.label.slice(0, 40);
+    if (settings.keywordMode === 'allow' && !hit) return 'keyword:no-match';
+    return null;
+  }
+
   // Cheap prefilter: decoys only ADD characters and CSS `order` only reorders,
   // so every letter of the real label must still be in the raw textContent.
   function mayHideLabel(rawNorm) {
@@ -249,7 +341,7 @@
     if (settings.hideReels && (hasLabel(unit, reelsSet) || unit.querySelectorAll('a[href*="/reel/"]').length >= 3)) {
       return 'reels';
     }
-    return null;
+    return keywordReason(unit);
   }
 
   // Right column: climb from the "Sponsored" heading (or an ad link) to the block
@@ -288,6 +380,16 @@
   let scheduled = false;
   let lastCount = -1;
   let pendingTotal = 0;
+
+  let soonTimer = null;
+  function fullScanSoon() {
+    if (soonTimer) return;
+    soonTimer = setTimeout(() => {
+      soonTimer = null;
+      fullScan = true;
+      schedule();
+    }, 1600);
+  }
 
   function schedule() {
     if (scheduled) return;
@@ -389,6 +491,7 @@
   function resetAndRescan() {
     for (const el of document.querySelectorAll('[data-fbac-hidden]')) delete el.dataset.fbacHidden;
     rebuildLabels();
+    rebuildKeywords();
     applyRootFlags();
     fullScan = true;
     schedule();

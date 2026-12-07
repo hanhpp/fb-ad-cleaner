@@ -17,6 +17,44 @@ for (const t of toggles) {
   });
 }
 
+// ---- keyword filter ----
+const kwMode = $('#kwMode');
+const kwText = $('#keywords');
+const kwErr = $('#kwErr');
+
+function validateKeywords(text) {
+  const bad = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.trim().match(/^\/(.+)\/([a-z]*)$/);
+    if (!m) continue;
+    try { new RegExp(m[1], m[2].replace(/[gy]/g, '')); } catch (e) { bad.push(line.trim()); }
+  }
+  kwErr.textContent = bad.length ? 'Invalid regex, ignored: ' + bad.join(', ') : '';
+}
+const syncKwBox = () => $('#kwBox').classList.toggle('disabled', kwMode.value === 'off');
+
+chrome.storage.sync.get(DEFAULTS, (s) => {
+  kwMode.value = s.keywordMode || 'off';
+  kwText.value = s.keywords || '';
+  validateKeywords(kwText.value);
+  syncKwBox();
+});
+kwMode.addEventListener('change', () => {
+  chrome.storage.sync.set({ keywordMode: kwMode.value });
+  syncKwBox();
+  setTimeout(refreshTabCount, 400);
+});
+let kwTimer;
+kwText.addEventListener('input', () => {
+  validateKeywords(kwText.value);
+  clearTimeout(kwTimer);
+  kwTimer = setTimeout(() =>
+    chrome.storage.sync.set({ keywords: kwText.value }, () => {
+      // chrome.storage.sync caps one item at 8 KB
+      if (chrome.runtime.lastError) kwErr.textContent = 'Not saved: ' + chrome.runtime.lastError.message;
+    }), 500);
+});
+
 let labelTimer;
 labels.addEventListener('input', () => {
   clearTimeout(labelTimer);

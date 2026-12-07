@@ -21,6 +21,16 @@
   details { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; }
   summary { cursor: pointer; color: var(--muted); }
   textarea { width: 100%; height: 70px; margin-top: 6px; font: 12px ui-monospace, monospace; resize: vertical; }
+  .kw { border-top: 1px solid var(--line); padding: 8px 0 4px; }
+  .kw-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .kw-head > span { white-space: nowrap; }
+  .kw select { min-width: 0; font-family: inherit; font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: inherit; }
+  .kw select option { color: initial; }
+  .kw .hint { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .kw .hint code { font-size: 11px; }
+  #kwErr { color: var(--accent); font-size: 11px; margin-top: 2px; }
+  .kw.disabled textarea, .kw.disabled .row { opacity: .45; }
+  label.row.compact { border-top: none; padding: 4px 0 0; }
   .foot { display: flex; justify-content: space-between; margin-top: 10px; color: var(--muted); font-size: 11px; }
   button { background: none; border: none; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
   .off .opts { opacity: .4; pointer-events: none; }
@@ -45,6 +55,21 @@
     <label class="row"><span>Suggested posts<small>"Suggested for you", "People you may know"</small></span><input type="checkbox" data-key="hideSuggested"></label>
     <label class="row"><span>Reels in feed<small>Reels carousels and Reels posts</small></span><input type="checkbox" data-key="hideReels"></label>
     <label class="row"><span>Debug mode<small>Outline posts instead of hiding them, showing why each one matched</small></span><input type="checkbox" data-key="debug"></label>
+
+    <div class="kw" id="kwBox">
+      <div class="kw-head">
+        <span>Keyword filter</span>
+        <select id="kwMode">
+          <option value="off">Off</option>
+          <option value="block">Hide posts that match</option>
+          <option value="allow">Show only posts that match</option>
+        </select>
+      </div>
+      <textarea id="keywords" placeholder="One per line, e.g.&#10;giveaway&#10;khuyen mai&#10;/crypto|nft/"></textarea>
+      <small class="hint">Ignores case and accents. Wrap a line in <code>/…/</code> for a regex. Only post text counts, not comments or buttons.</small>
+      <div id="kwErr"></div>
+      <label class="row compact"><span>Home feed only<small>Leave groups, profiles and pages unfiltered</small></span><input type="checkbox" data-key="keywordHomeOnly"></label>
+    </div>
 
     <details>
       <summary>Extra "Sponsored" labels</summary>

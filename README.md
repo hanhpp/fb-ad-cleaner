@@ -14,8 +14,24 @@ A Manifest V3 extension for Chrome and Edge. It hides sponsored posts and right-
 | Suggested posts | Off | Optional |
 | Reels in feed | Off | Optional |
 | Debug mode | Off | For troubleshooting |
+| Keyword filter | Off | Optional |
 
 Settings are saved with `chrome.storage.sync`, so they follow your browser profile. Once you change a toggle, your choice replaces the default.
+
+## Keyword filter
+Filter feed posts by what they say. Pick a mode in the popup:
+
+- **Hide posts that match** hides any post containing one of your keywords.
+- **Show only posts that match** hides every post that contains none of them.
+
+Rules:
+- Write one keyword per line. Matching ignores case and accents, so `khuyen mai` matches `Khuyến mãi`.
+- A line written as `/pattern/flags` is a regular expression, for example `/crypto|nft/` or `/\bsale\b/`. Without flags it is case-insensitive. An invalid regex is shown in red in the popup and ignored.
+- Only the text you can see in the post counts. Comments, button labels ("Like", "Share", "See more") and Facebook's off-screen decoy text are skipped.
+- In *Show only* mode, a post is judged only after its text has stopped changing for 1.5 s. This keeps a half-loaded post from being hidden for good.
+- **Home feed only** (on by default) leaves groups, profiles and pages unfiltered.
+- Text behind a post's "See more" isn't on the page until you click it, so keywords can't match it.
+- Debug mode shows which keyword matched, for example `keyword:giveaway` or `keyword:no-match`.
 
 ## Install
 1. Open `chrome://extensions` (or `edge://extensions`).
