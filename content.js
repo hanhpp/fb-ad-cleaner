@@ -283,15 +283,19 @@
     if (unit.querySelector('a[attributionsrc]')) return 'attributionsrc';
     if (unit.querySelector('a[href*="/ads/about"], a[href^="/ads/"]')) return 'ads-link';
 
+    // Structured signals are NOT comment-guarded: a comment never carries a
+    // "Sponsored"/"Ad" accessibility label, and Facebook sometimes wraps the
+    // post's own header actor row in a <ul>, which would wrongly look like a
+    // comment thread and hide the real label from the filter.
     for (const el of unit.querySelectorAll('[aria-label]')) {
-      if (isSponsoredText(el.getAttribute('aria-label')) && !inComments(el, unit)) return 'aria-label';
+      if (isSponsoredText(el.getAttribute('aria-label'))) return 'aria-label';
     }
     // Labels now live in a hidden pool at the end of <body>; posts point at them by id.
     for (const el of [unit, ...unit.querySelectorAll('[aria-labelledby]')]) {
       if (!el.hasAttribute('aria-labelledby')) continue;
       for (const id of el.getAttribute('aria-labelledby').split(/\s+/)) {
         const ref = id && document.getElementById(id);
-        if (ref && isSponsoredText(ref.textContent) && !inComments(el, unit)) return 'aria-labelledby';
+        if (ref && isSponsoredText(ref.textContent)) return 'aria-labelledby';
       }
     }
     for (const use of unit.querySelectorAll('svg use')) {
@@ -475,6 +479,10 @@
       } else {
         const u = unitOf(t);
         if (u) dirty.add(u);
+        // The "Ad"/"Sponsored" label pool lives at the end of <body>, outside any
+        // unit, and often resolves after the post mounts. Such a change maps to no
+        // unit, so nudge a full rescan to re-check already-mounted posts.
+        else if (r.addedNodes.length) for (const n of r.addedNodes) { if (n.nodeType === 1) { fullScanSoon(); break; } }
       }
     }
     schedule();
