@@ -2,6 +2,21 @@
 
 A Manifest V3 extension for Chrome and Edge. It hides sponsored posts and right-column ads on Facebook. It can also hide suggested posts and Reels.
 
+| Light | Dark |
+|---|---|
+| <img src="docs/popup-light.png" width="300" alt="FB Ad Cleaner popup, light theme"> | <img src="docs/popup-dark.png" width="300" alt="FB Ad Cleaner popup, dark theme"> |
+
+## Defaults
+| Setting | Default | |
+|---|---|---|
+| Sponsored posts | On | Recommended |
+| Right-column ads | On | Recommended |
+| Suggested posts | Off | Optional |
+| Reels in feed | Off | Optional |
+| Debug mode | Off | For troubleshooting |
+
+Settings are saved with `chrome.storage.sync`, so they follow your browser profile. Once you change a toggle, your choice replaces the default.
+
 ## Install
 1. Open `chrome://extensions` (or `edge://extensions`).
 2. Turn on **Developer mode**.
