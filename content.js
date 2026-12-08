@@ -281,9 +281,25 @@
 
   // ---------- classifiers ----------
 
+  // Structural ad signal for the current feed: organic posts carry an
+  // aria-posinset, sponsored posts do not. An ad is a feed-list child with no
+  // aria-posinset but with an author link that has a long __cft__ click-tracking
+  // token (ads carry a long one; this avoids hiding non-post trays that lack a
+  // posinset but also lack the token). Catches ads whose "Ad" label is fully
+  // obfuscated, which reading the label cannot.
+  function isFeedChildAd(unit) {
+    if (!isFeedList(unit.parentElement)) return false;
+    if (unit.matches('[aria-posinset]') || unit.querySelector('[aria-posinset]')) return false;
+    for (const a of unit.querySelectorAll('a[href*="__cft__"]')) {
+      if (/__cft__\[0\]=[-\w]{180,}/.test(a.getAttribute('href') || '')) return true;
+    }
+    return false;
+  }
+
   function sponsoredSignal(unit) {
     if (unit.querySelector('a[attributionsrc]')) return 'attributionsrc';
     if (unit.querySelector('a[href*="/ads/about"], a[href^="/ads/"]')) return 'ads-link';
+    if (isFeedChildAd(unit)) return 'no-posinset-cft';
 
     // Structured signals are NOT comment-guarded: a comment never carries a
     // "Sponsored"/"Ad" accessibility label, and Facebook sometimes wraps the
