@@ -397,12 +397,38 @@
     }, 1600);
   }
 
-  function schedule() {
+  function schedule(fast) {
     if (scheduled) return;
     scheduled = true;
-    setTimeout(() => {
-      (window.requestIdleCallback || ((f) => f()))(flush, { timeout: 300 });
-    }, 120);
+    if (fast) {
+      // Hide before the next paint where possible, to cut the brief flash of an
+      // ad that enters view before it is classified.
+      requestAnimationFrame(() => (window.requestIdleCallback || ((f) => f()))(flush, { timeout: 120 }));
+    } else {
+      setTimeout(() => (window.requestIdleCallback || ((f) => f()))(flush, { timeout: 300 }), 120);
+    }
+  }
+
+  // Classify a post ~300px before it scrolls into view, so a lazily-rendered ad
+  // is hidden just ahead of being visible instead of flashing. Units are handed
+  // to this observer as they are discovered or inserted.
+  const observed = new WeakSet();
+  const viewObserver =
+    'IntersectionObserver' in window
+      ? new IntersectionObserver(
+          (entries) => {
+            let hit = false;
+            for (const e of entries) if (e.isIntersecting) { dirty.add(e.target); hit = true; }
+            if (hit) schedule(true);
+          },
+          { rootMargin: '300px 0px' }
+        )
+      : null;
+  function watch(el) {
+    if (viewObserver && el && el.nodeType === 1 && !observed.has(el)) {
+      observed.add(el);
+      viewObserver.observe(el);
+    }
   }
 
   function flush() {
@@ -416,6 +442,7 @@
     const units = fullScan ? allUnits() : new Set(dirty);
     fullScan = false;
     dirty.clear();
+    for (const u of units) watch(u);
 
     // Phase 1: read
     const decisions = [];
@@ -490,7 +517,7 @@
       const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
       if (!t) continue;
       if (isFeedList(t)) {
-        for (const n of r.addedNodes) if (n.nodeType === 1) dirty.add(n);
+        for (const n of r.addedNodes) if (n.nodeType === 1) { dirty.add(n); watch(n); }
       } else {
         const u = unitOf(t);
         if (u) dirty.add(u);
