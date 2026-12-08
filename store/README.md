@@ -5,7 +5,7 @@ Store (Chrome is the current target; Edge is left for later).
 
 | File | Use |
 |---|---|
-| `feed-ad-cleaner-v1.4.2.zip` | The upload. Extension files only (manifest at root). |
+| `feed-ad-cleaner-v1.4.3.zip` | The upload. Extension files only (manifest at root). |
 | `listing.md` | Name, summary, description, category, single-purpose and permission justifications, data-use answers. |
 | `privacy-policy.md` | Privacy policy as Markdown. |
 | `privacy.html` | The policy as a standalone page. Served via githack (CDN for public GitHub files): https://rawcdn.githack.com/hanhpp/fb-ad-cleaner/main/store/privacy.html |

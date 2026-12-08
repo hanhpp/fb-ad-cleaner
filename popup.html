@@ -35,6 +35,10 @@
   .foot { display: flex; justify-content: space-between; margin-top: 10px; color: var(--muted); font-size: 11px; }
   button { background: none; border: none; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
   .off .opts { opacity: .4; pointer-events: none; }
+  .tip { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px;
+         margin-left: 6px; border-radius: 50%; border: 1px solid var(--line); color: var(--muted);
+         font-size: 10px; line-height: 1; cursor: help; vertical-align: 1px; user-select: none; }
+  .tip:hover { border-color: var(--accent); color: var(--accent); }
   .rec { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; vertical-align: 1px;
          font: 600 10px/1.5 system-ui, sans-serif; letter-spacing: .02em;
          background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
@@ -49,15 +53,15 @@
     <div class="stat"><b id="total">0</b><span>hidden in total</span></div>
   </div>
 
-  <label class="row"><span>Enabled</span><input type="checkbox" data-key="enabled"></label>
+  <label class="row"><span>Enabled<span class="tip" title="Master switch. Off means the extension does nothing and your feed is untouched.">ⓘ</span></span><input type="checkbox" data-key="enabled"></label>
   <div class="opts">
-    <label class="row"><span>Hide sponsored posts<span class="rec">Recommended</span><small>Ads in the news feed, groups and profiles</small></span><input type="checkbox" data-key="hideSponsored"></label>
-    <label class="row"><span>Hide right-column ads<span class="rec">Recommended</span><small>The ad block in the right column</small></span><input type="checkbox" data-key="hideRightRail"></label>
-    <label class="row"><span>Hide suggested posts<small>"Suggested for you", "People you may know"</small></span><input type="checkbox" data-key="hideSuggested"></label>
-    <label class="row"><span>Hide Reels in feed<small>Reels carousels and Reels posts</small></span><input type="checkbox" data-key="hideReels"></label>
-    <label class="row"><span>Community filter rules<small>Also apply uBlock/EasyList's Facebook rules (synced). Catches ads with no readable label.</small></span><input type="checkbox" data-key="uboFilters"></label>
-    <label class="row"><span>Hide new posts until checked<small>No ad flash: briefly blanks each new post until classified. May flicker normal posts.</small></span><input type="checkbox" data-key="hideUntilChecked"></label>
-    <label class="row"><span>Debug mode<small>Outline posts instead of hiding them, showing why each one matched</small></span><input type="checkbox" data-key="debug"></label>
+    <label class="row"><span>Hide sponsored posts<span class="tip" title="Expect sponsored posts in the feed, groups and profiles to vanish.">ⓘ</span><span class="rec">Recommended</span><small>Ads in the news feed, groups and profiles</small></span><input type="checkbox" data-key="hideSponsored"></label>
+    <label class="row"><span>Hide right-column ads<span class="tip" title="Expect the Sponsored ad box in the right column to be removed.">ⓘ</span><span class="rec">Recommended</span><small>The ad block in the right column</small></span><input type="checkbox" data-key="hideRightRail"></label>
+    <label class="row"><span>Hide suggested posts<span class="tip" title="Expect Suggested for you and People you may know posts to be removed.">ⓘ</span><small>"Suggested for you", "People you may know"</small></span><input type="checkbox" data-key="hideSuggested"></label>
+    <label class="row"><span>Hide Reels in feed<span class="tip" title="Expect Reels carousels and standalone Reels posts to be removed.">ⓘ</span><small>Reels carousels and Reels posts</small></span><input type="checkbox" data-key="hideReels"></label>
+    <label class="row"><span>Community filter rules<span class="tip" title="Expect extra ads caught via uBlock/EasyList Facebook rules, refreshed weekly by the repo.">ⓘ</span><small>Also apply uBlock/EasyList's Facebook rules (synced). Catches ads with no readable label.</small></span><input type="checkbox" data-key="uboFilters"></label>
+    <label class="row"><span>Hide new posts until checked<span class="tip" title="Expect no ad flash, but a normal post may blank for a moment before it shows.">ⓘ</span><small>No ad flash: briefly blanks each new post until classified. May flicker normal posts.</small></span><input type="checkbox" data-key="hideUntilChecked"></label>
+    <label class="row"><span>Debug mode<span class="tip" title="Expect nothing hidden: matched posts get a red outline tagged with why they matched.">ⓘ</span><small>Outline posts instead of hiding them, showing why each one matched</small></span><input type="checkbox" data-key="debug"></label>
 
     <div class="kw" id="kwBox">
       <div class="kw-head">
