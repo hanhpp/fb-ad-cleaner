@@ -431,6 +431,15 @@
     }
   }
 
+  // Optional: cloak a freshly inserted post until it is classified, so an ad
+  // never paints. A safety timer reveals it even if the scan is delayed.
+  function cloak(el) {
+    if (!settings.enabled || !settings.hideUntilChecked) return;
+    if (el.nodeType !== 1 || el.dataset.fbacHidden || el.hasAttribute('data-fbac-pending')) return;
+    el.setAttribute('data-fbac-pending', '');
+    setTimeout(() => el.removeAttribute('data-fbac-pending'), 1200);
+  }
+
   function flush() {
     scheduled = false;
     if (!settings.enabled) {
@@ -465,7 +474,7 @@
     // the whole document, so run them on full scans only. They catch ads our own
     // signals miss — e.g. a sponsored post with no readable label but a long
     // __cft__ tracking token on its author link.
-    if (wasFullScan && settings.uboFilters && compiledFilters && compiledFilters.length && globalThis.FBAC_runFilters) {
+    if ((wasFullScan || settings.hideUntilChecked) && settings.uboFilters && compiledFilters && compiledFilters.length && globalThis.FBAC_runFilters) {
       for (const { el, label } of globalThis.FBAC_runFilters(compiledFilters)) {
         if (el && el.isConnected && !el.dataset.fbacHidden && !el.closest('[data-fbac-hidden]') && !isTooBig(el)) {
           decisions.push([el, 'ubo:' + label]);
@@ -479,6 +488,10 @@
       el.dataset.fbacHidden = reason;
       pendingTotal++;
       if (settings.debug) console.debug('[FB Ad Cleaner] hid', reason, el);
+    }
+    // Reveal every post we just classified that was cloaked and isn't an ad.
+    for (const u of units) {
+      if (u.nodeType === 1 && u.hasAttribute('data-fbac-pending')) u.removeAttribute('data-fbac-pending');
     }
     reportCount();
   }
@@ -517,7 +530,7 @@
       const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
       if (!t) continue;
       if (isFeedList(t)) {
-        for (const n of r.addedNodes) if (n.nodeType === 1) { dirty.add(n); watch(n); }
+        for (const n of r.addedNodes) if (n.nodeType === 1) { dirty.add(n); watch(n); cloak(n); }
       } else {
         const u = unitOf(t);
         if (u) dirty.add(u);
@@ -528,7 +541,7 @@
         else fullScanSoon();
       }
     }
-    schedule();
+    schedule(settings.hideUntilChecked);
   });
 
   // Facebook renders an ad's label lazily, often only once the post enters the
@@ -555,10 +568,12 @@
     const h = document.documentElement;
     h.toggleAttribute('data-fbac-on', !!settings.enabled);
     h.toggleAttribute('data-fbac-debug', !!settings.debug);
+    h.toggleAttribute('data-fbac-precloak', !!(settings.enabled && settings.hideUntilChecked));
   }
 
   function resetAndRescan() {
     for (const el of document.querySelectorAll('[data-fbac-hidden]')) delete el.dataset.fbacHidden;
+    for (const el of document.querySelectorAll('[data-fbac-pending]')) el.removeAttribute('data-fbac-pending');
     rebuildLabels();
     rebuildKeywords();
     applyRootFlags();

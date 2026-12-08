@@ -10,7 +10,8 @@ globalThis.FBAC_DEFAULTS = {
   keywordMode: 'off',  // 'off' | 'block' (hide matches) | 'allow' (show only matches)
   keywords: '',        // one per line; /regex/flags lines are regular expressions
   keywordHomeOnly: true,
-  uboFilters: true
+  uboFilters: true,
+  hideUntilChecked: false
 };
 
 // What Facebook prints instead of a timestamp on an ad, per UI language.

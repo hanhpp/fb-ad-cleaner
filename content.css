@@ -2,6 +2,14 @@ html[data-fbac-on] [data-fbac-hidden] {
   display: none !important;
 }
 
+/* "Hide new posts until checked": a freshly inserted post is cloaked until the
+   scan has classified it, then revealed (non-ads) or hidden (ads). Uses
+   visibility so layout stays stable — a brief blank instead of an ad flash.
+   Not applied in debug mode, which needs posts visible to outline them. */
+html[data-fbac-on][data-fbac-precloak]:not([data-fbac-debug]) [data-fbac-pending] {
+  visibility: hidden !important;
+}
+
 /* Debug mode: show what would be hidden and why */
 html[data-fbac-on][data-fbac-debug] [data-fbac-hidden] {
   display: block !important;
