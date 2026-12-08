@@ -551,10 +551,10 @@
         const u = unitOf(t);
         if (u) dirty.add(u);
         // The "Ad"/"Sponsored" label pool lives at the end of <body>, outside any
-        // unit, and resolves after the post mounts — sometimes as a text change
-        // (characterData), sometimes only when the post scrolls into view. Any
-        // such change maps to no unit, so nudge a full rescan of mounted posts.
-        else fullScanSoon();
+        // unit, and resolves after the post mounts — a childList/text change there
+        // maps to no unit, so nudge a full rescan. Attribute churn outside a unit
+        // is irrelevant and must not trigger rescans.
+        else if (r.type !== 'attributes') fullScanSoon();
       }
     }
     schedule(settings.hideUntilChecked);
@@ -601,7 +601,17 @@
     settings = { ...DEFAULTS, ...s };
     resetAndRescan();
     // characterData too: the label pool often fills in its text after mount.
-    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    // attributes too: Facebook hydrates an ad's author-link href with the __cft__
+    // token, and its label refs, after the post mounts (often only on
+    // interaction). Watching these attributes re-scans the post the moment the
+    // ad markers appear, instead of waiting for a click.
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['href', 'aria-labelledby', 'aria-label', 'attributionsrc']
+    });
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {
