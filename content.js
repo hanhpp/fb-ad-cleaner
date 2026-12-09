@@ -296,6 +296,18 @@
     return false;
   }
 
+  // Aggressive mode signal: a feed-list child that has not (yet) earned an
+  // aria-posinset. Real posts carry one from the moment they render; ads never
+  // do, and neither do some non-post trays (stories, "People you may know").
+  // Unlike isFeedChildAd this needs no __cft__ token, so it catches an ad at
+  // first paint, before Facebook hydrates any of its markers. The catch: it also
+  // hides those trays, and a real post that renders a frame before its posinset
+  // lands blanks until the posinset arrives (then it is revealed). Opt-in only.
+  function isUnprovenFeedChild(unit) {
+    if (!isFeedList(unit.parentElement)) return false;
+    return !(unit.matches('[aria-posinset]') || unit.querySelector('[aria-posinset]'));
+  }
+
   function sponsoredSignal(unit) {
     if (unit.querySelector('a[attributionsrc]')) return 'attributionsrc';
     if (unit.querySelector('a[href*="/ads/about"], a[href^="/ads/"]')) return 'ads-link';
@@ -363,7 +375,12 @@
     if (settings.hideReels && (hasLabel(unit, reelsSet) || unit.querySelectorAll('a[href*="/reel/"]').length >= 3)) {
       return 'reels';
     }
-    return keywordReason(unit);
+    const kw = keywordReason(unit);
+    if (kw) return kw;
+    // Last resort, opt-in: anything in the feed list with no post marker. Collapsed
+    // now, revealed later if it earns a posinset (see the reveal pass in flush()).
+    if (settings.aggressiveMode && isUnprovenFeedChild(unit)) return 'aggressive:no-posinset';
+    return null;
   }
 
   // Right column: climb from the "Sponsored" heading (or an ad link) to the block
@@ -450,7 +467,7 @@
   // Optional: cloak a freshly inserted post until it is classified, so an ad
   // never paints. A safety timer reveals it even if the scan is delayed.
   function cloak(el) {
-    if (!settings.enabled || !settings.hideUntilChecked) return;
+    if (!settings.enabled || !(settings.hideUntilChecked || settings.aggressiveMode)) return;
     if (el.nodeType !== 1 || el.dataset.fbacHidden || el.hasAttribute('data-fbac-pending')) return;
     el.setAttribute('data-fbac-pending', '');
     setTimeout(() => el.removeAttribute('data-fbac-pending'), 1200);
@@ -468,6 +485,24 @@
     fullScan = false;
     dirty.clear();
     for (const u of units) watch(u);
+
+    // Aggressive mode reveal pass: a feed item collapsed for lacking a post
+    // marker is brought back the moment it earns one. A real post that hydrated
+    // its aria-posinset a frame late gets revealed; an ad never earns one, so it
+    // stays collapsed. React writes the attribute even on a display:none node, so
+    // this works though the unit is hidden.
+    if (settings.aggressiveMode) {
+      for (const u of units) {
+        if (
+          u.nodeType === 1 &&
+          typeof u.dataset.fbacHidden === 'string' &&
+          u.dataset.fbacHidden.startsWith('aggressive:') &&
+          (u.matches('[aria-posinset]') || u.querySelector('[aria-posinset]'))
+        ) {
+          delete u.dataset.fbacHidden;
+        }
+      }
+    }
 
     // Phase 1: read
     const decisions = [];
@@ -490,7 +525,7 @@
     // the whole document, so run them on full scans only. They catch ads our own
     // signals miss — e.g. a sponsored post with no readable label but a long
     // __cft__ tracking token on its author link.
-    if ((wasFullScan || settings.hideUntilChecked) && settings.uboFilters && compiledFilters && compiledFilters.length && globalThis.FBAC_runFilters) {
+    if ((wasFullScan || settings.hideUntilChecked || settings.aggressiveMode) && settings.uboFilters && compiledFilters && compiledFilters.length && globalThis.FBAC_runFilters) {
       for (const { el, label } of globalThis.FBAC_runFilters(compiledFilters)) {
         if (el && el.isConnected && !el.dataset.fbacHidden && !el.closest('[data-fbac-hidden]') && !isTooBig(el)) {
           decisions.push([el, 'ubo:' + label]);
@@ -557,7 +592,7 @@
         else if (r.type !== 'attributes') fullScanSoon();
       }
     }
-    schedule(settings.hideUntilChecked);
+    schedule(settings.hideUntilChecked || settings.aggressiveMode);
   });
 
   // Facebook renders an ad's label lazily, often only once the post enters the
@@ -584,7 +619,7 @@
     const h = document.documentElement;
     h.toggleAttribute('data-fbac-on', !!settings.enabled);
     h.toggleAttribute('data-fbac-debug', !!settings.debug);
-    h.toggleAttribute('data-fbac-precloak', !!(settings.enabled && settings.hideUntilChecked));
+    h.toggleAttribute('data-fbac-precloak', !!(settings.enabled && (settings.hideUntilChecked || settings.aggressiveMode)));
   }
 
   function resetAndRescan() {
@@ -610,7 +645,7 @@
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['href', 'aria-labelledby', 'aria-label', 'attributionsrc']
+      attributeFilter: ['href', 'aria-labelledby', 'aria-label', 'attributionsrc', 'aria-posinset']
     });
   });
 

@@ -7,7 +7,7 @@ recent version before reporting.
 
 | Version | Supported |
 | ------- | --------- |
-| latest `1.4.x` | ✅ |
+| latest `1.5.x` | ✅ |
 | older | ❌ |
 
 ## Reporting a vulnerability

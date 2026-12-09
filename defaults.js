@@ -11,7 +11,8 @@ globalThis.FBAC_DEFAULTS = {
   keywords: '',        // one per line; /regex/flags lines are regular expressions
   keywordHomeOnly: true,
   uboFilters: true,
-  hideUntilChecked: false
+  hideUntilChecked: false,
+  aggressiveMode: false // hide feed items with no post marker (aria-posinset) until proven real
 };
 
 // What Facebook prints instead of a timestamp on an ad, per UI language.
