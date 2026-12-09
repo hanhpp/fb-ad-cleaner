@@ -1,0 +1,45 @@
+name: Release
+
+# Build the store zip and publish it as a GitHub Release asset.
+# Trigger by pushing a tag like v1.4.5, or run manually (uses the version in
+# manifest.json). Keeps built artifacts out of the repo — they live on Releases.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build zip
+        id: build
+        run: |
+          VER=$(node -p "require('./manifest.json').version")
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          ZIP="dist/feed-ad-cleaner-v$VER.zip"
+          zip -r -X "$ZIP" \
+            manifest.json background.js content.js content.css defaults.js \
+            filters.js filters-data.js popup.html popup.js icons \
+            -x "*.DS_Store"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          unzip -l "$ZIP"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${{ steps.build.outputs.version }}"
+          ZIP="${{ steps.build.outputs.zip }}"
+          if gh release view "v$VER" >/dev/null 2>&1; then
+            gh release upload "v$VER" "$ZIP" --clobber
+          else
+            gh release create "v$VER" "$ZIP" --title "v$VER" --generate-notes
+          fi
