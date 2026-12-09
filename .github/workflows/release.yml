@@ -4,9 +4,15 @@ name: Release
 # Trigger by pushing a tag like v1.4.5, or run manually (uses the version in
 # manifest.json). Keeps built artifacts out of the repo — they live on Releases.
 
+# Driven by the version in manifest.json, not by pushing tags (some git proxies
+# drop tag pushes). When a push to main changes manifest.json, or you run this
+# manually, CI builds the zip and — if a release for that version doesn't exist
+# yet — creates the tag and release. Idempotent: re-runs on the same version are
+# a no-op upload. A v* tag push still works too, for clients that can push tags.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['manifest.json']
   workflow_dispatch: {}
 
 permissions:
